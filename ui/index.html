@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>CFC — 15-User Parallel Chat</title>
+<style>
+  *,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+  :root{
+    --bg:#14161c; --bg2:#1b1e26; --panel:#20242e; --panel2:#2a2f3b;
+    --border:#333a48; --text:#e8eaf0; --muted:#8a93a6;
+    --accent:#e8913a; --accent2:#f5a623; --green:#34d399; --red:#f87171;
+    --radius:12px; --mono:ui-monospace,'SF Mono',Consolas,monospace;
+    --font:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  }
+  html,body{height:100%}
+  body{background:var(--bg);color:var(--text);font:13.5px/1.55 var(--font);display:flex;flex-direction:column;overflow:hidden}
+
+  header{display:flex;align-items:center;gap:10px;padding:10px 16px;background:var(--bg2);border-bottom:1px solid var(--border);flex-wrap:wrap}
+  .logo{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;font-weight:800;font-size:13px;color:#fff;flex-shrink:0}
+  .htitle{font-weight:700;font-size:14.5px}
+  .htitle small{display:block;font-weight:400;color:var(--muted);font-size:10.5px}
+  .spacer{flex:1}
+  .badge{font-size:10.5px;padding:3px 9px;border-radius:99px;border:1px solid var(--border);color:var(--muted);display:flex;align-items:center;gap:5px}
+  .badge .dot{width:6px;height:6px;border-radius:50%}
+  .badge.live .dot{background:var(--green);box-shadow:0 0 6px var(--green)}
+  .badge.demo .dot{background:var(--accent);box-shadow:0 0 6px var(--accent)}
+  .ctl{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted)}
+  .ctl select,.ctl input[type=range]{accent-color:var(--accent)}
+  .ctl select{background:var(--panel);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:4px 8px;font-size:11.5px;outline:none;max-width:210px}
+  .btn{padding:6px 12px;border-radius:8px;border:1px solid var(--border);background:var(--panel);color:var(--text);cursor:pointer;font-size:11.5px;transition:.1s;font-family:inherit}
+  .btn:hover{border-color:var(--accent)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  .btn.primary:hover{filter:brightness(1.08)}
+  .btn.green{background:rgba(52,211,153,.15);border-color:rgba(52,211,153,.4);color:var(--green)}
+
+  .statsbar{display:flex;gap:14px;padding:6px 16px;background:var(--bg);border-bottom:1px solid var(--border);font-size:11px;color:var(--muted);flex-wrap:wrap}
+  .statsbar b{color:var(--text);font-weight:600}
+
+  main{flex:1;overflow-y:auto;padding:12px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px}
+
+  .panel{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;min-height:380px;max-height:520px}
+  .phead{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--border);background:var(--bg2)}
+  .pdot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+  .pname{font-size:12.5px;font-weight:700}
+  .psess{font-size:9.5px;color:var(--muted);font-family:var(--mono)}
+  .pstate{margin-left:auto;font-size:10px;padding:2px 8px;border-radius:99px;border:1px solid var(--border);color:var(--muted);white-space:nowrap}
+  .pstate.busy{color:var(--accent);border-color:rgba(232,145,58,.4)}
+  .pstate.done{color:var(--green);border-color:rgba(52,211,153,.35)}
+  .pstate.err{color:var(--red);border-color:rgba(248,113,113,.4)}
+  .pstate.race{color:var(--accent2);border-color:rgba(245,166,35,.4)}
+  .pclear{background:transparent;border:none;color:var(--muted);cursor:pointer;font-size:12px;padding:2px 6px;border-radius:6px}
+  .pclear:hover{color:var(--red);background:rgba(248,113,113,.1)}
+
+  .pbody{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px;min-height:200px}
+  .msg{display:flex;gap:8px;max-width:96%}
+  .msg.user{flex-direction:row-reverse;margin-left:auto}
+  .av{width:24px;height:24px;border-radius:7px;flex-shrink:0;display:grid;place-items:center;font-size:10px;font-weight:700;color:#fff;margin-top:2px}
+  .bubble{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:7px 10px;font-size:12.5px;line-height:1.55;overflow-wrap:anywhere;max-width:86%}
+  .msg.user .bubble{background:#24344e;border-color:#33486b}
+  .bubble p{margin:0 0 8px}
+  .bubble p:last-child{margin-bottom:0}
+  .bubble pre{background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:8px;overflow-x:auto;font-size:11px;margin:6px 0;font-family:var(--mono)}
+  .bubble code{font-family:var(--mono);font-size:11.5px;background:var(--bg);padding:1px 4px;border-radius:4px}
+  .bubble pre code{background:none;padding:0}
+  .bubble ul,.bubble ol{margin:4px 0 4px 18px}
+  .thinkb{background:rgba(232,145,58,.06);border:1px dashed rgba(232,145,58,.28);border-radius:7px;padding:6px 8px;margin:4px 0 8px;font-size:11.5px}
+  .thinkb summary{cursor:pointer;color:var(--accent);font-weight:500;font-size:11px;user-select:none}
+  .thinkb pre{white-space:pre-wrap;margin-top:4px;background:none;border:none;padding:0;color:#d9b48f;font-size:11px;font-family:inherit}
+  .racechip{display:inline-block;font-size:9.5px;padding:1px 7px;border-radius:99px;border:1px solid rgba(245,166,35,.4);color:var(--accent2);margin-bottom:4px}
+  .cid{font-size:9.5px;color:var(--muted);font-family:var(--mono);margin-top:4px}
+  .typing{display:inline-flex;gap:3px;padding:5px 2px}
+  .typing span{width:5px;height:5px;border-radius:50%;background:var(--muted);animation:bk 1.2s infinite}
+  .typing span:nth-child(2){animation-delay:.2s}
+  .typing span:nth-child(3){animation-delay:.4s}
+  @keyframes bk{0%,80%,100%{opacity:.25}40%{opacity:1}}
+  .errbox{color:var(--red);border:1px solid rgba(248,113,113,.35);background:rgba(248,113,113,.08);border-radius:8px;padding:6px 9px;font-size:11.5px}
+  .empty{color:#4a5268;font-size:11.5px;text-align:center;margin:auto;line-height:1.6}
+
+  .pfoot{border-top:1px solid var(--border);padding:7px;display:flex;gap:7px;align-items:flex-end;background:var(--bg2)}
+  .pfoot textarea{flex:1;background:transparent;border:none;outline:none;color:var(--text);font-size:12.5px;resize:none;font-family:inherit;line-height:1.4;max-height:70px;padding:4px}
+  .pfoot textarea::placeholder{color:#566078}
+  .psend{background:var(--accent);color:#fff;border:none;width:32px;height:32px;border-radius:9px;cursor:pointer;font-size:14px;display:grid;place-items:center;flex-shrink:0}
+  .psend.stop{background:var(--red)}
+
+  .hint{text-align:center;font-size:10.5px;color:#4a5268;padding:6px}
+  @media(max-width:700px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">CF</div>
+  <div class="htitle">CFC · 15-User<small>Cloudflare Playground · v3 race pipeline</small></div>
+  <div class="spacer"></div>
+  <div class="ctl">Model <select id="model-select"></select></div>
+  <div class="ctl">Temp <input type="range" id="temp-slider" min="0" max="2" step="0.1" value="0.7" style="width:90px"><span id="temp-val">0.7</span></div>
+  <button class="btn green" id="fire-all">⚡ Fire All 15</button>
+  <button class="btn" id="clear-all">🗑 Clear All</button>
+  <div class="badge" id="badge"><span class="dot"></span><span id="badge-text">init</span></div>
+</header>
+
+<div class="statsbar" id="statsbar">
+  <span>Pool: <b id="s-hot">?</b> hot</span>
+  <span>Racing: <b id="s-race">0</b></span>
+  <span>Done: <b id="s-done">0</b></span>
+  <span>Failed: <b id="s-fail">0</b></span>
+  <span>Tokens: <b id="s-tok">0</b></span>
+  <span id="race-info" style="color:var(--accent2)"></span>
+</div>
+
+<main>
+  <div class="grid" id="grid"></div>
+</main>
+
+<div class="hint">Each panel = one user = one independent parallel request (raced on 2 WebSockets, escalate to 4 if slow). Enter to send · Esc to stop.</div>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const grid=$('grid');
+const USER_COUNT=150;
+const COLORS=['#e8913a','#38bdf8','#a78bfa','#34d399','#f87171','#f5a623','#22d3ee','#f472b6','#a3e635','#818cf8','#fb923c','#2dd4bf','#e879f9','#facc15','#60a5fa'];
+const FIRE_PROMPT='write a small python code to open a webbrowser';
+
+let models=[], currentModel='@cf/zai-org/glm-4.7-flash';
+let panels=[];
+let stats={race:0,done:0,fail:0,tok:0};
+
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+
+function md(t){
+  let s=esc(t);
+  s=s.replace(/```(\w*)\n([\s\S]*?)```/g,(m,la,co)=>'<pre><code>'+co.replace(/\n$/,'')+'</code></pre>');
+  s=s.replace(/`([^`\n]+)`/g,'<code>$1</code>');
+  s=s.replace(/^### (.*)$/gm,'<h3>$1</h3>');
+  s=s.replace(/^## (.*)$/gm,'<h2>$1</h2>');
+  s=s.replace(/^# (.*)$/gm,'<h1>$1</h1>');
+  s=s.replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>');
+  s=s.replace(/\*([^*]+)\*/g,'<em>$1</em>');
+  s=s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
+  s=s.replace(/^&gt; (.*)$/gm,'<blockquote>$1</blockquote>');
+  s=s.replace(/^[-*] (.*)$/gm,(m,i)=>'<li>'+i+'</li>');
+  s=s.replace(/\n{2,}/g,'</p><p>');
+  s=s.replace(/\n/g,'<br>');
+  s='<p>'+s+'</p>';
+  s=s.replace(/(<li>[\s\S]*?<\/li>)(?!<li>)/g,'<ul>$1</ul>');
+  return s;
+}
+
+function buildPanel(i){
+  const host=document.createElement('section');
+  host.className='panel';
+  const cid='user'+(i+1)+'-'+Math.random().toString(36).slice(2,7);
+  host.innerHTML=
+    '<div class="phead">'+
+      '<span class="pdot" style="background:'+COLORS[i]+'"></span>'+
+      '<div><div class="pname">User '+(i+1)+'</div><div class="psess">'+cid+'</div></div>'+
+      '<div class="pstate" id="st-'+i+'">idle</div>'+
+      '<button class="pclear" title="clear">✕</button>'+
+    '</div>'+
+    '<div class="pbody" id="body-'+i+'"><div class="empty">User '+(i+1)+' ready.<br>Type below &amp; hit send.</div></div>'+
+    '<div class="pfoot">'+
+      '<textarea id="in-'+i+'" rows="1" placeholder="Message as User '+(i+1)+'..."></textarea>'+
+      '<button class="psend" id="send-'+i+'">➤</button>'+
+    '</div>';
+  grid.appendChild(host);
+
+  const P={
+    idx:i, cid,
+    body:$('body-'+i), input:$('in-'+i), sendBtn:$('send-'+i), stateEl:$('st-'+i),
+    streaming:false, abort:null, buf:'', reasoning:'', inThink:false,
+    raceChip:'', completionId:'', emptyEl:host.querySelector('.empty')
+  };
+
+  host.querySelector('.pclear').addEventListener('click',()=>clearPanel(P));
+
+  P.input.addEventListener('input',()=>{P.input.style.height='auto';P.input.style.height=Math.min(P.input.scrollHeight,70)+'px'});
+  P.input.addEventListener('keydown',e=>{
+    if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();submit(P)}
+    if(e.key==='Escape'&&P.streaming&&P.abort)P.abort.abort();
+  });
+  P.sendBtn.addEventListener('click',()=>submit(P));
+  return P;
+}
+
+function setState(P,s){
+  P.stateEl.className='pstate'+((s==='busy'||s==='race')?' '+s:s==='done'?' done':s==='err'?' err':'');
+  P.stateEl.textContent=s;
+}
+
+function submit(P){
+  if(P.streaming){P.abort&&P.abort.abort();return}
+  const v=P.input.value.trim();
+  if(v){send(P,v);P.input.value='';P.input.style.height='auto'}
+}
+
+function addMsg(P,role,html){
+  if(P.emptyEl){P.emptyEl.remove();P.emptyEl=null}
+  const d=document.createElement('div');
+  d.className='msg '+role;
+  d.innerHTML='<div class="av" style="background:'+COLORS[P.idx]+'">'+(role==='user'?'U':'AI')+'</div><div class="bubble">'+(html||'<div class="typing"><span></span><span></span><span></span></div>')+'</div>';
+  P.body.appendChild(d);
+  P.body.scrollTop=P.body.scrollHeight;
+  return d;
+}
+
+async function send(P,text){
+  if(P.streaming||!text.trim())return;
+  P.streaming=true;setState(P,'busy');
+  P.sendBtn.innerHTML='■';P.sendBtn.classList.add('stop');
+  addMsg(P,'user',esc(text.trim()).replace(/\n/g,'<br>'));
+  const aiMsg=addMsg(P,'ai');
+  const bubble=aiMsg.querySelector('.bubble');
+  P.buf='';P.reasoning='';P.inThink=false;P.raceChip='';P.completionId='';
+  P.abort=new AbortController();
+
+  try{
+    const res=await fetch('/api/chat',{
+      method:'POST',headers:{'Content-Type':'application/json'},signal:P.abort.signal,
+      body:JSON.stringify({
+        messages:[{role:'user',content:text.trim()}],
+        model:currentModel,
+        temperature:parseFloat($('temp-slider').value),
+        system:'You are a helpful assistant. Answer concisely.',
+        client_id:P.cid
+      })
+    });
+    if(!res.ok){let d='Error '+res.status;try{d=(await res.json()).detail||d}catch(e){}throw new Error(d)}
+    const reader=res.body.getReader();
+    const decoder=new TextDecoder();
+    let sseBuf='';
+    while(true){
+      const {value,done}=await reader.read();
+      if(done)break;
+      sseBuf+=decoder.decode(value,{stream:true});
+      let idx;
+      while((idx=sseBuf.indexOf('\n\n'))!==-1){
+        const evt=sseBuf.slice(0,idx);sseBuf=sseBuf.slice(idx+2);
+        handleSSE(P,bubble,evt);
+      }
+    }
+    if(!bubble.textContent.trim())bubble.innerHTML='<em style="color:var(--muted)">(empty)</em>';
+  }catch(e){
+    if(e.name!=='AbortError')bubble.innerHTML='<div class="errbox">'+esc(String(e.message||e))+'</div>';
+  }finally{
+    P.streaming=false;setState(P,'done');
+    P.sendBtn.innerHTML='➤';P.sendBtn.classList.remove('stop');
+    P.abort=null;
+  }
+}
+
+function handleSSE(P,bubble,evt){
+  if(!evt.startsWith('data: '))return;
+  const payload=evt.slice(6);
+  if(payload==='[DONE]')return;
+  let data;
+  try{data=JSON.parse(payload)}catch(e){return}
+
+  if(data.kind==='completion_id'){
+    P.completionId=data.id;
+    bubble.insertAdjacentHTML('afterbegin','<div class="cid">#'+esc(data.id)+'</div>');
+    return;
+  }
+  if(data.kind==='race'){
+    if(data.phase==='starting'||data.phase==='racing'){
+      P.raceChip='⚡ racing ×'+data.fanout;
+      setState(P,'race');
+    }else if(data.phase==='won'){
+      P.raceChip='⚡ won ×'+data.fanout+' ('+data.winner_s+'s)';
+      stats.race++;$('s-race').textContent=stats.race;
+      setState(P,'busy');
+    }
+    bubble.insertAdjacentHTML('beforeend','<div class="racechip">'+esc(P.raceChip)+'</div>');
+    return;
+  }
+  if(data.kind==='error'){
+    bubble.innerHTML+='<div class="errbox">'+esc(data.message)+'</div>';
+    return;
+  }
+  if(data.kind==='delta'&&data.text){
+    const chunk=data.text;
+    if(chunk.includes('<think>')){P.inThink=true;P.reasoning='';return}
+    if(chunk.includes('</think>')){P.inThink=false;return}
+    if(P.inThink){P.reasoning+=chunk;return}
+    P.buf+=chunk;
+    const thinkHtml=P.reasoning?'<div class="thinkb"><details><summary>🧠 thinking</summary><pre>'+esc(P.reasoning)+'</pre></details></div>':'';
+    const chipHtml=P.raceChip?'<div class="racechip">'+esc(P.raceChip)+'</div>':'';
+    bubble.innerHTML=chipHtml+md(P.buf)+thinkHtml;
+    stats.tok++;$('s-tok').textContent=stats.tok;
+    P.body.scrollTop=P.body.scrollHeight;
+  }
+}
+
+function clearPanel(P){
+  if(P.streaming&&P.abort)P.abort.abort();
+  P.buf='';P.reasoning='';P.inThink=false;P.raceChip='';P.completionId='';
+  P.body.innerHTML='<div class="empty">Cleared. Ready for new message.</div>';
+  P.emptyEl=P.body.querySelector('.empty');
+  setState(P,'idle');
+}
+
+function clearAll(){panels.forEach(clearPanel)}
+
+function fireAll(){
+  panels.forEach(P=>{
+    if(!P.streaming)send(P,FIRE_PROMPT+' ('+P.idx+1+')');
+  });
+}
+
+async function loadModels(){
+  try{
+    const res=await fetch('/api/models');
+    if(!res.ok)throw new Error('HTTP '+res.status);
+    const {data}=await res.json();
+    if(!data||!data.length)throw new Error('empty');
+    models=data;
+    const sel=$('model-select');
+    sel.innerHTML='';
+    data.forEach((m,i)=>{
+      const o=document.createElement('option');
+      o.value=m.name;o.textContent=m.short+' ('+Math.round(m.context/1000)+'k)';
+      sel.appendChild(o);
+      if(i===0)currentModel=m.name;
+    });
+  }catch(e){
+    const sel=$('model-select');
+    sel.innerHTML='<option value="@cf/zai-org/glm-4.7-flash">glm-4.7-flash</option>';
+  }
+}
+
+async function boot(){
+  $('model-select').addEventListener('change',()=>{currentModel=$('model-select').value});
+  $('temp-slider').addEventListener('input',()=>{$('temp-val').textContent=$('temp-slider').value});
+  $('fire-all').addEventListener('click',fireAll);
+  $('clear-all').addEventListener('click',clearAll);
+
+  for(let i=0;i<USER_COUNT;i++)panels.push(buildPanel(i));
+
+  try{
+    const res=await fetch('/api/health');
+    if(res.ok){
+      const h=await res.json();
+      const b=$('badge');
+      b.className='badge '+(h.mode==='live'?'live':'demo');
+      $('badge-text').textContent=h.mode_label||h.mode;
+      if(h.pool)$('s-hot').textContent=h.pool.hot;
+      if(h.pipeline){
+        const lv=(h.pipeline.race_levels||[]).join('→');
+        $('race-info').textContent='Race: ×'+lv+' · first-token '+(h.pipeline.first_token_timeout||10)+'s';
+      }
+      // poll stats
+      setInterval(async()=>{
+        try{
+          const r2=await fetch('/api/health');
+          if(r2.ok){
+            const hh=await r2.json();
+            if(hh.pool)$('s-hot').textContent=hh.pool.hot;
+          }
+          const r3=await fetch('/api/requests');
+          if(r3.ok){
+            const rr=await r3.json();
+            $('s-done').textContent=rr.totals.done;
+            $('s-fail').textContent=rr.totals.failed;
+          }
+        }catch(e){}
+      },3000);
+    }
+  }catch(e){
+    $('badge').className='badge';
+    $('badge-text').textContent='offline';
+  }
+  await loadModels();
+}
+
+boot();
+</script>
+</body>
+</html>
