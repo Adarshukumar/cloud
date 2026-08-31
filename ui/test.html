@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>CFC · Proxy Test Console</title>
+<style>
+  :root{
+    --bg:#0e1014;--bg2:#14171d;--panel:#191d25;--panel2:#20252f;
+    --border:#2a303c;--border2:#39414f;
+    --text:#e9ecf2;--muted:#8b94a7;--dim:#5a6375;
+    --accent:#f0913c;--accent2:#f7b05b;
+    --green:#3ddc97;--red:#f87171;--blue:#5eb1f6;--purple:#b18cf5;
+    --mono:ui-monospace,'SF Mono',Consolas,monospace;
+    --font:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  }
+  *,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+  body{background:var(--bg);color:var(--text);font:13.5px/1.55 var(--font);min-height:100vh}
+  header{display:flex;align-items:center;gap:12px;padding:12px 22px;background:var(--bg2);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:10;flex-wrap:wrap}
+  .logo{width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,var(--accent),#e85d75);display:grid;place-items:center;font-weight:800;font-size:12.5px;color:#fff}
+  .brand b{font-size:14.5px}.brand small{display:block;color:var(--muted);font-size:10.5px;font-weight:400}
+  nav{display:flex;gap:4px;margin-left:18px}
+  nav a{color:var(--muted);text-decoration:none;font-size:12.5px;padding:6px 13px;border-radius:8px;border:1px solid transparent}
+  nav a:hover{color:var(--text);background:var(--panel)}
+  nav a.on{color:var(--text);background:var(--panel);border-color:var(--border)}
+  .spacer{flex:1}
+  .badge{font-size:11px;padding:4px 11px;border-radius:99px;border:1px solid var(--border);color:var(--muted);display:inline-flex;align-items:center;gap:6px}
+  .badge .dot{width:6px;height:6px;border-radius:50%;background:var(--dim)}
+  .badge.live .dot{background:var(--green);box-shadow:0 0 7px var(--green)}
+  .badge.demo .dot{background:var(--accent);box-shadow:0 0 7px var(--accent)}
+  .badge.proxy .dot{background:var(--purple);box-shadow:0 0 7px var(--purple)}
+
+  main{max-width:1180px;margin:0 auto;padding:20px 22px 60px;display:flex;flex-direction:column;gap:16px}
+
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:16px 18px}
+  .card h2{font-size:13px;letter-spacing:.4px;text-transform:uppercase;color:var(--muted);margin-bottom:12px;display:flex;align-items:center;gap:8px}
+  .card h2 .tag{font-size:10px;background:var(--panel2);border:1px solid var(--border);padding:2px 8px;border-radius:99px;text-transform:none;letter-spacing:0;color:var(--dim)}
+
+  .statgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+  .stat{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:11px 13px}
+  .stat b{display:block;font-size:20px;font-weight:700}
+  .stat span{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+  .stat.ok b{color:var(--green)}.stat.warn b{color:var(--accent)}.stat.bad b{color:var(--red)}
+
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  label.fl{font-size:11px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+  select,input[type=text],input[type=number]{background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:7px 10px;font-size:12.5px;outline:none;font-family:inherit}
+  select:focus,input:focus{border-color:var(--accent)}
+  .btn{padding:8px 15px;border-radius:9px;border:1px solid var(--border2);background:var(--panel2);color:var(--text);cursor:pointer;font-size:12.5px;font-family:inherit;transition:.12s}
+  .btn:hover{border-color:var(--accent)}
+  .btn.primary{background:linear-gradient(135deg,var(--accent),#e8734c);border-color:transparent;color:#fff;font-weight:600}
+  .btn.primary:hover{filter:brightness(1.08)}
+  .btn.ghost{background:transparent}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .hint{font-size:11px;color:var(--dim)}
+
+  .progress{height:7px;background:var(--bg2);border:1px solid var(--border);border-radius:99px;overflow:hidden;margin-top:10px;display:none}
+  .progress.on{display:block}
+  .progress i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));width:0%;transition:width .4s;border-radius:99px}
+
+  .sessbar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:linear-gradient(135deg,rgba(240,145,60,.07),rgba(232,93,117,.05));border:1px solid rgba(240,145,60,.25);border-radius:12px;padding:12px 16px}
+  .sessbar .sid{font-family:var(--mono);font-size:11.5px;color:var(--muted)}
+  .egress{display:inline-flex;align-items:center;gap:7px;font-size:12px}
+  .egress code{font-family:var(--mono);font-size:11.5px;background:var(--bg2);padding:3px 8px;border-radius:6px;border:1px solid var(--border)}
+
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th{font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--dim);text-align:left;padding:8px 10px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--panel);cursor:pointer;user-select:none;white-space:nowrap}
+  th:hover{color:var(--text)}
+  td{padding:8px 10px;border-bottom:1px solid rgba(42,48,60,.5);vertical-align:middle}
+  tr:hover td{background:rgba(240,145,60,.03)}
+  .twrap{max-height:480px;overflow:auto;border:1px solid var(--border);border-radius:10px}
+  .px{font-family:var(--mono);font-size:11.5px;cursor:pointer}
+  .px:hover{color:var(--accent2)}
+  .chip{display:inline-block;font-size:10px;padding:2px 8px;border-radius:99px;border:1px solid;white-space:nowrap}
+  .chip.ok{color:var(--green);border-color:rgba(61,220,151,.35);background:rgba(61,220,151,.07)}
+  .chip.weak{color:var(--accent);border-color:rgba(240,145,60,.35);background:rgba(240,145,60,.07)}
+  .chip.dead,.chip.quarantined{color:var(--red);border-color:rgba(248,113,113,.35);background:rgba(248,113,113,.06)}
+  .chip.unknown{color:var(--dim);border-color:var(--border)}
+  .chip.lvl{color:var(--blue);border-color:rgba(94,177,246,.3);background:rgba(94,177,246,.07);text-transform:uppercase}
+  .chip.pin{color:var(--purple);border-color:rgba(177,140,245,.35);background:rgba(177,140,245,.08)}
+  .lat{font-family:var(--mono);font-size:11px}
+  .lat.good{color:var(--green)}.lat.mid{color:var(--accent)}.lat.slow{color:var(--red)}
+  .mini{padding:4px 10px;font-size:11px;border-radius:7px;border:1px solid var(--border2);background:var(--bg2);color:var(--text);cursor:pointer;font-family:inherit}
+  .mini:hover{border-color:var(--accent)}
+  .mini.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+  .empty{padding:40px;text-align:center;color:var(--dim);font-size:12.5px}
+  .flag{font-size:13px}
+
+  #log{font-family:var(--mono);font-size:11px;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:12px;max-height:220px;overflow:auto;color:var(--muted);white-space:pre-wrap}
+  #log b{color:var(--green);font-weight:500}#log i{color:var(--red);font-style:normal}
+  .flash{animation:fl .6s}
+  @keyframes fl{0%{background:rgba(240,145,60,.18)}100%{background:transparent}}
+  @media(max-width:760px){header{padding:10px 14px}main{padding:14px}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">CF</div>
+  <div class="brand"><b>CFC · Proxy Console</b><small>egress routing · v4</small></div>
+  <nav><a href="/chat">💬 Chat</a><a href="/test" class="on">🧪 Proxy test</a></nav>
+  <div class="spacer"></div>
+  <div class="badge" id="b-mode"><span class="dot"></span><span>…</span></div>
+  <div class="badge proxy" id="b-egress"><span class="dot"></span><span>egress …</span></div>
+</header>
+
+<main>
+
+  <!-- session / egress -->
+  <div class="sessbar">
+    <div>
+      <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px">My session egress</div>
+      <div class="egress" id="egress-line" style="margin-top:3px">loading…</div>
+    </div>
+    <div class="sid" id="sid-line"></div>
+    <div class="spacer" style="flex:1"></div>
+    <button class="btn ghost" id="btn-auto">Auto route</button>
+    <button class="btn ghost" id="btn-direct">Use direct (server IP)</button>
+  </div>
+
+  <!-- miner -->
+  <div class="card">
+    <h2>⛏ Proxy miner <span class="tag" id="miner-url">…</span></h2>
+    <div class="statgrid" id="miner-stats">
+      <div class="stat"><b>—</b><span>proxies in DB</span></div>
+      <div class="stat"><b>—</b><span>providers</span></div>
+      <div class="stat"><b>—</b><span>countries</span></div>
+      <div class="stat"><b>—</b><span>status</span></div>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <label class="fl">protocol
+        <select id="f-proto"><option value="">all</option><option>HTTP</option><option>HTTPS</option><option>SOCKS4</option><option>SOCKS5</option></select>
+      </label>
+      <label class="fl">country
+        <select id="f-cc"><option value="">all</option><option>IN</option><option>US</option><option>DE</option><option>GB</option><option>FR</option><option>SG</option><option>JP</option></select>
+      </label>
+      <label class="fl">anonymity
+        <select id="f-anon"><option value="">all</option><option>Elite</option><option>High</option><option>Anonymous</option></select>
+      </label>
+      <label class="fl">limit
+        <input type="number" id="f-limit" value="100" min="10" max="1000" style="width:80px">
+      </label>
+      <button class="btn primary" id="btn-refresh">↧ Pull from miner</button>
+      <span class="hint">fetches the fastest proxies first (sort: delay)</span>
+    </div>
+    <div class="progress" id="p-refresh"><i></i></div>
+  </div>
+
+  <!-- validate -->
+  <div class="card">
+    <h2>🔬 Validation <span class="tag">each level implies the previous one</span></h2>
+    <div class="row">
+      <label class="fl">level
+        <select id="v-level">
+          <option value="tcp">1 · tcp — socket opens</option>
+          <option value="tls" selected>2 · tls — playground HTTPS via proxy</option>
+          <option value="ws">3 · ws — full provider handshake</option>
+          <option value="chat">4 · chat — end-to-end completion (parallel matrix)</option>
+        </select>
+      </label>
+      <label class="fl">count
+        <input type="number" id="v-count" value="12" min="1" max="50" style="width:80px">
+      </label>
+      <button class="btn primary" id="btn-validate">⚡ Validate (parallel)</button>
+      <button class="btn" id="btn-validate-selected" disabled>Validate selected</button>
+      <span class="hint" id="v-note"></span>
+    </div>
+    <div class="progress" id="p-val"><i></i></div>
+  </div>
+
+  <!-- store table -->
+  <div class="card">
+    <h2>🗄 Proxy store <span class="tag" id="store-count">0</span></h2>
+    <div class="twrap">
+      <table id="tbl">
+        <thead><tr>
+          <th></th><th>proxy</th><th>flag</th><th>protocols</th><th>state</th>
+          <th>level</th><th>latency</th><th>w/f</th><th>source</th><th></th>
+        </tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <div class="empty" id="tbl-empty">No proxies yet — <b>Pull from miner</b>, then <b>Validate</b>.</div>
+  </div>
+
+  <!-- log -->
+  <div class="card">
+    <h2>📟 Activity</h2>
+    <div id="log">ready.\n</div>
+  </div>
+
+</main>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const SID='cfc-session';
+let sessionId=localStorage.getItem(SID);
+if(!sessionId){sessionId='sess-'+Math.random().toString(36).slice(2,10);localStorage.setItem(SID,sessionId);}
+let store=[], selected=new Set(), sortKey='rank', sortDir=1;
+
+function logline(html){const l=$('log');l.innerHTML+=html+'\n';l.scrollTop=l.scrollHeight;}
+
+async function jget(u){const r=await fetch(u);if(!r.ok)throw new Error((await r.json().catch(()=>({}))).detail||('HTTP '+r.status));return r.json();}
+async function jpost(u,body){const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});if(!r.ok)throw new Error((await r.json().catch(()=>({}))).detail||('HTTP '+r.status));return r.json();}
+
+function flag(cc){if(!cc)return '<span class="flag">🏴</span>';const base=0x1F1E6;const c=cc.toUpperCase();return String.fromCodePoint(base+c.charCodeAt(0)-65,base+c.charCodeAt(1)-65);}
+function latcls(ms){return ms==null?'':ms<1500?'good':ms<3500?'mid':'slow'}
+
+function renderTable(){
+  const tb=$('tbody');tb.innerHTML='';
+  $('store-count').textContent=store.length+' tracked';
+  $('tbl-empty').style.display=store.length?'none':'block';
+  const rank={ok:0,weak:1,unknown:2,dead:3,quarantined:4};
+  let rows=[...store];
+  rows.sort((a,b)=>{
+    let v;
+    if(sortKey==='rank')v=(rank[a.state]-rank[b.state])||((b.latency_ms??1e9)-(a.latency_ms??1e9));
+    else if(sortKey==='latency')v=(a.latency_ms??1e9)-(b.latency_ms??1e9);
+    else v=String(a[sortKey]??'').localeCompare(String(b[sortKey]??''));
+    return v*sortDir;
+  });
+  for(const p of rows){
+    const tr=document.createElement('tr');
+    tr.innerHTML=
+      '<td><input type=checkbox data-u="'+esc(p.url)+'" '+(selected.has(p.url)?'checked':'')+'></td>'+
+      '<td class="px" title="click to copy" onclick="navigator.clipboard.writeText(\''+esc(p.url)+'\')">'+esc(p.url.replace(/^https?:\/\//,''))+'</td>'+
+      '<td title="'+esc(p.country||'')+'">'+flag(p.country_code)+'</td>'+
+      '<td style="font-size:10.5px;color:var(--muted)">'+(p.protocols||[]).join('·')+'</td>'+
+      '<td><span class="chip '+esc(p.state)+'">'+esc(p.state)+(p.pinned?' 📌':'')+'</span></td>'+
+      '<td><span class="chip lvl">'+esc(p.level)+'</span></td>'+
+      '<td class="lat '+latcls(p.latency_ms)+'">'+(p.latency_ms!=null?p.latency_ms+' ms':(p.miner_delay_ms!=null?'~'+p.miner_delay_ms:'—'))+'</td>'+
+      '<td style="font-family:var(--mono);font-size:10.5px"><span style="color:var(--green)">'+p.wins+'</span>/<span style="color:var(--red)">'+p.fails+'</span></td>'+
+      '<td style="font-size:10.5px;color:var(--dim)">'+esc(p.source||'manual')+'</td>'+
+      '<td style="white-space:nowrap">'+
+        '<button class="mini" onclick="testOne(\''+esc(p.url)+'\')">test</button> '+
+        '<button class="mini pri" onclick="pin(\''+esc(p.url)+'\')">pin</button>'+
+      '</td>';
+    tb.appendChild(tr);
+  }
+  tb.querySelectorAll('input[type=checkbox]').forEach(cb=>cb.onchange=()=>{
+    cb.checked?selected.add(cb.dataset.u):selected.delete(cb.dataset.u);
+    $('btn-validate-selected').disabled=!selected.size;
+    $('btn-validate-selected').textContent=`Validate selected (${selected.size})`;
+  });
+}
+
+async function loadStore(){
+  try{
+    const d=await jget('/api/proxies?session_id='+encodeURIComponent(sessionId));
+    store=d.store;
+    if(d.assignment)renderEgress(d.assignment);
+    $('b-mode').className='badge '+(d.stats&&d.stats.mode==='mock'||document.body.dataset.mode==='mock'?'demo':'live');
+    renderTable();
+  }catch(e){logline('<i>store load failed: '+esc(e.message)+'</i>')}
+}
+
+function renderEgress(a){
+  const el=$('egress-line');const b=$('b-egress');
+  if(a.proxy){
+    const rec=store.find(p=>p.url===a.proxy);
+    el.innerHTML='🛰 <code>'+esc(a.proxy)+'</code> '+(a.country?flag(a.country)+' '+esc(a.country)+' ':'')+(rec&&rec.latency_ms!=null?'<span class="lat '+latcls(rec.latency_ms)+'">'+rec.latency_ms+' ms</span>':'')+(a.pinned?' <span class="chip pin">pinned</span>':'');
+    b.innerHTML='<span class="dot"></span><span>egress: proxy</span>';b.className='badge proxy';
+  }else{
+    el.innerHTML='🏠 <code>direct — server IP</code>';
+    b.innerHTML='<span class="dot"></span><span>egress: direct</span>';b.className='badge';
+  }
+  $('sid-line').textContent='session '+sessionId;
+}
+
+async function setRoute(proxy){
+  try{
+    const a=await jpost('/api/session/route',{session_id:sessionId,proxy});
+    renderEgress(a);
+    logline('egress → '+(a.proxy||'direct')+(a.pinned?' (pinned)':''));
+    loadStore();
+  }catch(e){logline('<i>route failed: '+esc(e.message)+'</i>')}
+}
+
+async function minerInfo(){
+  try{
+    const d=await jget('/api/proxies?miner=1');
+    const m=d.miner||{},ms=d.stats||{};
+    $('miner-url').textContent=m.url||'—';
+    const g=$('miner-stats');
+    if(m.reachable){
+      g.innerHTML=
+        '<div class="stat ok"><b>'+(ms.total??m.db_count??'—')+'</b><span>proxies in DB</span></div>'+
+        '<div class="stat"><b>'+(ms.sources?Object.keys(ms.sources).length||ms.providers:'—')+'</b><span>providers</span></div>'+
+        '<div class="stat"><b>'+(ms.countries??'—')+'</b><span>countries</span></div>'+
+        '<div class="stat ok"><b>online</b><span>miner status</span></div>';
+      logline('<b>miner reachable:</b> '+(ms.total??m.db_count??'?')+' proxies available');
+    }else{
+      g.innerHTML='<div class="stat bad"><b>offline</b><span>'+(m.error?'unreachable':'miner status')+'</span></div>';
+      logline('<i>miner unreachable: '+esc(m.error||'—')+' (offline fixtures: mock_miner.py)</i>');
+    }
+  }catch(e){logline('<i>miner info failed</i>')}
+}
+
+async function refresh(){
+  const btn=$('btn-refresh');btn.disabled=true;btn.textContent='… pulling';
+  try{
+    const q={limit:+$('f-limit').value||100,sort:'delay',order:'asc'};
+    if($('f-proto').value)q.protocol=$('f-proto').value;
+    if($('f-cc').value)q.country_code=$('f-cc').value;
+    if($('f-anon').value)q.anonymity=$('f-anon').value;
+    const d=await jpost('/api/proxies/refresh',q);
+    logline('<b>pulled</b> +'+d.added+' new · '+d.updated+' updated · miner has '+d.miner_total+' · store '+d.store_size);
+    await loadStore();
+  }catch(e){logline('<i>refresh failed: '+esc(e.message)+'</i>')}
+  btn.disabled=false;btn.textContent='↧ Pull from miner';
+}
+
+async function watchJob(jid,label){
+  const bar=$('p-val');bar.classList.add('on');
+  for(let i=0;i<400;i++){
+    const j=await jget('/api/proxies/validate/'+jid);
+    const pct=j.total?Math.round(100*j.done/j.total):0;
+    bar.querySelector('i').style.width=pct+'%';
+    $('v-note').textContent=`${label}: ${j.done}/${j.total} · ✓${j.ok} ✗${j.failed}`;
+    if(j.state!=='running')break;
+    await new Promise(r=>setTimeout(r,1200));
+  }
+  bar.classList.remove('on');bar.querySelector('i').style.width='0%';
+  return jget('/api/proxies/validate/'+jid);
+}
+
+async function validate(level,count,only){
+  try{
+    const d=await jpost('/api/proxies/validate',{level,count,only:only||undefined});
+    logline('validation <b>'+level+'</b> started · '+d.total+' proxies · job '+d.job_id);
+    const j=await watchJob(d.job_id,level);
+    const ok=(j.results||[]).filter(r=>r.ok).length;
+    logline('validation <b>'+level+'</b> finished · ✓ '+ok+' / ✗ '+(j.total-ok));
+    for(const r of (j.results||[]).slice(0,6)){
+      logline('  '+(r.ok?'<b>✓':'<i>✗')+'</span> '+esc(r.proxy)+(r.latency_ms?' · '+r.latency_ms+' ms':'')+(r.error?' · '+esc(r.error.slice(0,90)):'')+(r.reply?' · “'+esc(r.reply.slice(0,60))+'”':''));
+    }
+    await loadStore();
+  }catch(e){logline('<i>validate failed: '+esc(e.message)+'</i>')}
+}
+
+async function testOne(url){
+  logline('testing '+esc(url)+' …');
+  try{
+    const d=await jpost('/api/proxies/validate',{level:'tls',count:1,only:[url]});
+    const j=await watchJob(d.job_id,'single');
+    const r=(j.results||[])[0]||{};
+    logline('  '+(r.ok?'<b>✓':'<i>✗')+' '+esc(url)+(r.latency_ms?' · '+r.latency_ms+' ms':'')+(r.error?' · '+esc(r.error.slice(0,90)):''));
+    loadStore();
+  }catch(e){logline('<i>'+esc(e.message)+'</i>')}
+}
+
+window.testOne=testOne;
+window.pin=url=>setRoute(url);
+
+// header mode badge + boot
+fetch('/api/health').then(r=>r.json()).then(h=>{
+  document.body.dataset.mode=h.mode;
+  $('b-mode').innerHTML='<span class="dot"></span><span>'+(h.mode==='live'?'LIVE':'offline demo')+'</span>';
+  $('b-mode').className='badge '+(h.mode==='live'?'live':'demo');
+}).catch(()=>{});
+$('btn-refresh').onclick=refresh;
+$('btn-validate').onclick=()=>validate($('v-level').value,+$('v-count').value);
+$('btn-validate-selected').onclick=()=>validate($('v-level').value,selected.size,[...selected]);
+$('btn-auto').onclick=()=>setRoute('auto');
+$('btn-direct').onclick=()=>setRoute('direct');
+document.querySelectorAll('th').forEach(th=>th.onclick=()=>{
+  const k={1:'rank',6:'latency'}[th.cellIndex]||'state';
+  sortDir=(sortKey===k)?-sortDir:1;sortKey=k;renderTable();
+});
+
+(async boot=>{
+  logline('session '+sessionId);
+  await loadStore();await minerInfo();
+})();
+</script>
+</body>
+</html>

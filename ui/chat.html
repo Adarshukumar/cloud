@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>CFC · Chat</title>
+<style>
+  :root{
+    --bg:#0e1014;--bg2:#14171d;--panel:#191d25;--panel2:#20252f;
+    --border:#2a303c;--border2:#39414f;
+    --text:#e9ecf2;--muted:#8b94a7;--dim:#5a6375;
+    --accent:#f0913c;--accent2:#f7b05b;--green:#3ddc97;--red:#f87171;
+    --purple:#b18cf5;--blue:#5eb1f6;
+    --mono:ui-monospace,'SF Mono',Consolas,monospace;
+    --font:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  }
+  *,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%}
+  body{background:var(--bg);color:var(--text);font:14px/1.6 var(--font);display:flex;flex-direction:column;overflow:hidden}
+
+  header{display:flex;align-items:center;gap:12px;padding:10px 20px;background:var(--bg2);border-bottom:1px solid var(--border);flex-wrap:wrap;z-index:5}
+  .logo{width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,var(--accent),#e85d75);display:grid;place-items:center;font-weight:800;font-size:12.5px;color:#fff;flex-shrink:0}
+  .brand b{font-size:14.5px}.brand small{display:block;color:var(--muted);font-size:10.5px;font-weight:400}
+  nav{display:flex;gap:4px;margin-left:14px}
+  nav a{color:var(--muted);text-decoration:none;font-size:12.5px;padding:6px 13px;border-radius:8px;border:1px solid transparent}
+  nav a:hover{color:var(--text);background:var(--panel)}
+  nav a.on{color:var(--text);background:var(--panel);border-color:var(--border)}
+  .spacer{flex:1}
+  .badge{font-size:11px;padding:4px 11px;border-radius:99px;border:1px solid var(--border);color:var(--muted);display:inline-flex;align-items:center;gap:6px;cursor:default}
+  .badge .dot{width:6px;height:6px;border-radius:50%;background:var(--dim)}
+  .badge.live .dot{background:var(--green);box-shadow:0 0 7px var(--green)}
+  .badge.demo .dot{background:var(--accent);box-shadow:0 0 7px var(--accent)}
+  .badge.proxy .dot{background:var(--purple);box-shadow:0 0 7px var(--purple)}
+  .badge.direct .dot{background:var(--blue)}
+
+  /* tune row */
+  .tunewrap{display:flex;gap:8px;align-items:center;padding:8px 20px;background:var(--bg);border-bottom:1px solid var(--border);flex-wrap:wrap}
+  select,input[type=text]{background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:6px 10px;font-size:12.5px;outline:none;font-family:inherit}
+  select:focus,input:focus{border-color:var(--accent)}
+  #model{max-width:300px}
+  .temp{display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--muted)}
+  input[type=range]{accent-color:var(--accent);width:90px}
+  #system{flex:1;min-width:180px}
+
+  main{flex:1;overflow-y:auto;scroll-behavior:smooth}
+  .col{max-width:840px;margin:0 auto;padding:26px 20px 10px;display:flex;flex-direction:column;gap:18px}
+
+  .msg{display:flex;gap:11px;max-width:92%}
+  .msg.user{flex-direction:row-reverse;margin-left:auto}
+  .av{width:30px;height:30px;border-radius:9px;flex-shrink:0;display:grid;place-items:center;font-size:11px;font-weight:700;color:#fff;margin-top:3px}
+  .msg.ai .av{background:linear-gradient(135deg,var(--accent),#e85d75)}
+  .msg.user .av{background:#2c3a55}
+  .bubble{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:11px 15px;overflow-wrap:anywhere}
+  .msg.user .bubble{background:#20303f;border-color:#2c4059}
+  .meta{display:flex;gap:8px;align-items:center;margin-bottom:7px;flex-wrap:wrap}
+  .chip{display:inline-block;font-size:9.5px;padding:2px 8px;border-radius:99px;border:1px solid;white-space:nowrap;vertical-align:middle}
+  .chip.eg{color:var(--purple);border-color:rgba(177,140,245,.35);background:rgba(177,140,245,.08)}
+  .chip.eg.dir{color:var(--blue);border-color:rgba(94,177,246,.3);background:rgba(94,177,246,.07)}
+  .chip.cid{color:var(--dim);border-color:var(--border);font-family:var(--mono)}
+  .chip.md{color:var(--muted);border-color:var(--border)}
+
+  .bubble p{margin:0 0 9px}.bubble p:last-child{margin:0}
+  .bubble pre{background:var(--bg);border:1px solid var(--border);border-radius:9px;padding:10px 12px;overflow-x:auto;font-size:12px;margin:8px 0;font-family:var(--mono);line-height:1.5}
+  .bubble code{font-family:var(--mono);font-size:12.5px;background:var(--bg);padding:1.5px 5px;border-radius:4px}
+  .bubble pre code{background:none;padding:0}
+  .bubble h1,.bubble h2,.bubble h3{margin:10px 0 6px;font-size:1.05em}
+  .bubble ul,.bubble ol{margin:6px 0 6px 20px}
+  .bubble a{color:var(--accent2)}
+  .bubble blockquote{border-left:3px solid var(--border2);padding-left:10px;color:var(--muted);margin:8px 0}
+  details.think{border:1px dashed rgba(240,145,60,.3);background:rgba(240,145,60,.05);border-radius:9px;margin:0 0 9px;overflow:hidden}
+  details.think summary{cursor:pointer;padding:6px 11px;font-size:11px;color:var(--accent2);user-select:none;list-style:none}
+  details.think summary::before{content:'🧠 ';}
+  details.think[open] summary{border-bottom:1px dashed rgba(240,145,60,.3)}
+  details.think .tbody{padding:8px 12px;font-size:12px;color:#d9b48f;white-space:pre-wrap;font-family:inherit}
+
+  .errbox{color:var(--red);border:1px solid rgba(248,113,113,.35);background:rgba(248,113,113,.07);border-radius:9px;padding:8px 12px;font-size:12.5px}
+  .typing{display:inline-flex;gap:4px;padding:4px 2px}
+  .typing i{width:5px;height:5px;border-radius:50%;background:var(--muted);animation:bk 1.2s infinite}
+  .typing i:nth-child(2){animation-delay:.2s}.typing i:nth-child(3){animation-delay:.4s}
+  @keyframes bk{0%,80%,100%{opacity:.2}40%{opacity:1}}
+  .hello{margin:auto;text-align:center;color:var(--dim);padding:60px 20px}
+  .hello h1{font-size:22px;color:var(--text);margin-bottom:8px;font-weight:700}
+  .hello p{font-size:13px;max-width:460px;margin:0 auto}
+
+  /* composer */
+  .composer{padding:12px 20px 16px;background:linear-gradient(transparent,var(--bg) 30%)}
+  .box{max-width:840px;margin:0 auto;background:var(--panel);border:1px solid var(--border2);border-radius:16px;padding:10px 12px;display:flex;gap:10px;align-items:flex-end;transition:border-color .15s}
+  .box:focus-within{border-color:var(--accent)}
+  textarea{flex:1;background:transparent;border:none;outline:none;color:var(--text);font:14px/1.5 var(--font);resize:none;max-height:160px;padding:6px 2px}
+  textarea::placeholder{color:var(--dim)}
+  .send{width:36px;height:36px;border-radius:11px;border:none;cursor:pointer;font-size:15px;display:grid;place-items:center;flex-shrink:0;background:linear-gradient(135deg,var(--accent),#e85d75);color:#fff;transition:.12s}
+  .send:hover{filter:brightness(1.1)}
+  .send.stop{background:var(--red)}
+  .foot{max-width:840px;margin:7px auto 0;font-size:10.5px;color:var(--dim);text-align:center}
+  kbd{font-family:var(--mono);background:var(--panel);border:1px solid var(--border);border-radius:4px;padding:0 5px;font-size:10px}
+  @media(max-width:700px){.msg{max-width:100%}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">CF</div>
+  <div class="brand"><b>CFC Chat</b><small>cloudflare playground · proxy egress</small></div>
+  <nav><a href="/chat" class="on">💬 Chat</a><a href="/test">🧪 Proxy test</a></nav>
+  <div class="spacer"></div>
+  <div class="badge" id="b-mode"><span class="dot"></span><span>…</span></div>
+  <div class="badge" id="b-egress" title="current egress for this session"><span class="dot"></span><span>egress …</span></div>
+</header>
+
+<div class="tunewrap">
+  <select id="model" title="model"></select>
+  <div class="temp">temp <input type="range" id="temp" min="0" max="2" step="0.1" value="0.7"><span id="tempv">0.7</span></div>
+  <input type="text" id="system" placeholder="system prompt (optional) — e.g. You are a terse coding assistant">
+</div>
+
+<main><div class="col" id="col">
+  <div class="hello" id="hello">
+    <h1>Chat via your proxy fleet</h1>
+    <p>Each session keeps its own egress identity (sticky proxy). Check or change it on <a href="/test" style="color:var(--accent2)">the proxy console</a> — or just start typing.</p>
+  </div>
+</div></main>
+
+<div class="composer">
+  <div class="box">
+    <textarea id="in" rows="1" placeholder="Message… (Enter to send · Esc to stop)"></textarea>
+    <button class="send" id="send">➤</button>
+  </div>
+  <div class="foot">CFC v4 · one fresh provider per request · <kbd>Enter</kbd> send · <kbd>Esc</kbd> stop</div>
+</div>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const SID='cfc-session';
+let sessionId=localStorage.getItem(SID);
+if(!sessionId){sessionId='sess-'+Math.random().toString(36).slice(2,10);localStorage.setItem(SID,sessionId);}
+let history=[];      // [{role, content}] — client-side, sent in full each time
+let busy=false, abort=null;
+
+/* ---------- tiny markdown ---------- */
+function md(t){
+  let s=esc(t);
+  s=s.replace(/```(\w*)\n?([\s\S]*?)```/g,(m,la,co)=>'<pre><code>'+co.replace(/\n$/,'')+'</code></pre>');
+  s=s.replace(/`([^`\n]+)`/g,'<code>$1</code>');
+  s=s.replace(/^### (.*)$/gm,'<h3>$1</h3>').replace(/^## (.*)$/gm,'<h2>$1</h2>').replace(/^# (.*)$/gm,'<h1>$1</h1>');
+  s=s.replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>');
+  s=s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
+  s=s.replace(/^&gt; (.*)$/gm,'<blockquote>$1</blockquote>');
+  s=s.replace(/^[-*] (.*)$/gm,'<li>$1</li>');
+  s=s.replace(/([^\n])\n([^\n])/g,'$1<br>$2');
+  s=s.replace(/(<li>[\s\S]*?<\/li>)(?!\s*<li>)/g,'<ul>$1</ul>');
+  return s;
+}
+
+/* ---------- render helpers ---------- */
+const col=$('col');
+function scroll(){const m=document.querySelector('main');m.scrollTop=m.scrollHeight;}
+function addMsg(role){
+  const hello=$('hello');if(hello)hello.remove();
+  const d=document.createElement('div');d.className='msg '+(role==='user'?'user':'ai');
+  d.innerHTML='<div class="av">'+(role==='user'?'U','You'[0]:'AI')+'</div><div class="bubble"></div>';
+  // avatar label
+  d.querySelector('.av').textContent=role==='user'?'YOU':'AI';
+  col.appendChild(d);scroll();
+  return d.querySelector('.bubble');
+}
+
+/* ---------- streaming ---------- */
+async function send(text){
+  if(busy)return;
+  busy=true;const btn=$('send');btn.classList.add('stop');btn.textContent='■';
+  history.push({role:'user',content:text});
+  const userB=addMsg('user');userB.innerHTML=md(text);
+  const aiB=addMsg('ai');
+  aiB.innerHTML='<div class="meta"></div><div class="typing"><i></i><i></i><i></i></div>';
+
+  let buf='',reason='',inThink=false,meta=null;
+  abort=new AbortController();
+  // keep think block + body separate to avoid O(n²) re-render of reasoning
+  const render=()=>{
+    const think=reason?'<details class="think"'+(inThink?' open':'')+'><summary>thinking…</summary><div class="tbody">'+esc(reason)+'</div></details>':'';
+    aiB.innerHTML=(meta||'')+think+(buf?md(buf):(reason?'':'<div class="typing"><i></i><i></i><i></i></div>'));
+    scroll();
+  };
+
+  try{
+    const res=await fetch('/api/chat',{
+      method:'POST',headers:{'Content-Type':'application/json'},signal:abort.signal,
+      body:JSON.stringify({
+        messages:history,
+        model:$('model').value,
+        temperature:parseFloat($('temp').value),
+        system:$('system').value.trim()||undefined,
+        session_id:sessionId
+      })
+    });
+    if(!res.ok){let d='HTTP '+res.status;try{d=(await res.json()).detail||d}catch(e){}throw new Error(d);}
+
+    const reader=res.body.getReader(),dec=new TextDecoder();let sseBuf='';
+    while(true){
+      const {value,done}=await reader.read();if(done)break;
+      sseBuf+=dec.decode(value,{stream:true});
+      let i;while((i=sseBuf.indexOf('\n\n'))!==-1){
+        const evt=sseBuf.slice(0,i);sseBuf=sseBuf.slice(i+2);
+        if(!evt.startsWith('data: '))continue;
+        const d=evt.slice(6);
+        if(d==='[DONE]')continue;
+        let ev;try{ev=JSON.parse(d)}catch(e){continue}
+
+        if(ev.kind==='meta'){
+          meta='<div class="meta">'
+            +'<span class="chip '+(ev.egress.mode==='proxy'?'eg':'eg dir')+'">'+(ev.egress.mode==='proxy'?'🛰 '+esc(ev.egress.proxy||'proxy'):'🏠 direct')+'</span>'
+            +'<span class="chip md">'+esc((ev.model||'').split('/').pop())+'</span>'
+            +'<span class="chip cid">'+esc(ev.completion_id)+'</span></div>';
+          render();
+          const b=$('b-egress');
+          b.className='badge '+(ev.egress.mode==='proxy'?'proxy':'direct');
+          b.innerHTML='<span class="dot"></span><span>'+(ev.egress.mode==='proxy'?'egress: proxy':'egress: direct')+'</span>';
+        }
+        else if(ev.kind==='delta'){
+          const c=ev.text||'';
+          const open=c.indexOf('<think>')>=0, close=c.indexOf('</think>')>=0;
+          if(open){inThink=true;continue}
+          if(close){inThink=false;continue}
+          if(c.includes('<think>')){inThink=true}
+          if(inThink)reason+=c.replace(/<\/?think>/g,'');else buf+=c;
+          render();
+        }
+        else if(ev.kind==='error'){
+          aiB.innerHTML=(meta||'')+'<div class="errbox">'+esc(ev.message)+'</div>';
+        }
+        else if(ev.kind==='done'&&ev.error){/* already shown */}
+      }
+    }
+    if(!buf&&!reason)aiB.innerHTML=(meta||'')+'<div class="errbox" style="color:var(--muted);border-color:var(--border)">(empty response)</div>';
+    else if(buf)history.push({role:'assistant',content:buf});
+  }catch(e){
+    if(e.name!=='AbortError'){
+      aiB.innerHTML=(meta||'')+'<div class="errbox">'+esc(e.message||e)+'</div>';
+    }else{
+      if(buf)history.push({role:'assistant',content:buf+' …[stopped]'});
+      if(!buf)aiB.innerHTML=(meta||'')+'<div class="errbox" style="color:var(--muted);border-color:var(--border)">stopped</div>';
+    }
+  }finally{
+    busy=false;abort=null;
+    btn.classList.remove('stop');btn.textContent='➤';
+    $('in').focus();
+  }
+}
+
+/* ---------- boot ---------- */
+$('send').onclick=()=>{const v=$('in').value.trim();if(v){$('in').value='';$('in').style.height='auto';send(v);}};
+$('in').addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('send').click();}
+  if(e.key==='Escape'&&abort)abort.abort();
+});
+$('in').addEventListener('input',()=>{const t=$('in');t.style.height='auto';t.style.height=Math.min(t.scrollHeight,160)+'px';});
+$('temp').addEventListener('input',()=>$('tempv').textContent=$('temp').value);
+
+(async()=>{
+  try{
+    const h=await (await fetch('/api/health')).json();
+    $('b-mode').className='badge '+(h.mode==='live'?'live':'demo');
+    $('b-mode').innerHTML='<span class="dot"></span><span>'+(h.mode==='live'?'LIVE':'offline demo')+'</span>';
+  }catch(e){}
+  try{
+    const d=await (await fetch('/api/models')).json();
+    const sel=$('model');
+    sel.innerHTML='';
+    (d.data||[]).forEach(m=>{
+      const o=document.createElement('option');
+      o.value=m.name;
+      o.textContent=m.short+(m.context?' · '+Math.round(m.context/1000)+'k':'');
+      sel.appendChild(o);
+    });
+    if(d.data&&!d.data.some(m=>m.name==='@cf/zai-org/glm-4.7-flash')){ /* keep list as-is */ }
+    const pref=localStorage.getItem('cfc-model');
+    if(pref&&[...sel.options].some(o=>o.value===pref))sel.value=pref;
+    sel.onchange=()=>localStorage.setItem('cfc-model',sel.value);
+  }catch(e){
+    $('model').innerHTML='<option value="@cf/zai-org/glm-4.7-flash">glm-4.7-flash</option>';
+  }
+  // current egress badge
+  try{
+    const a=await (await fetch('/api/proxies?session_id='+encodeURIComponent(sessionId))).json();
+    if(a.assignment){
+      const b=$('b-egress');
+      b.className='badge '+(a.assignment.proxy?'proxy':'direct');
+      b.innerHTML='<span class="dot"></span><span>egress: '+(a.assignment.proxy?'proxy':'direct')+'</span>';
+    }
+  }catch(e){}
+  $('in').focus();
+})();
+</script>
+</body>
+</html>
